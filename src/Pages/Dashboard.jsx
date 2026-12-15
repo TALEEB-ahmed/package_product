@@ -1,11 +1,25 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
-import { Trash2, CheckCircle, Loader2 } from "lucide-react";
+import { Trash2, CheckCircle, Loader2, Pencil, Save } from "lucide-react";
 import OrdersDonutChart from "../component/DonatCyrcle/OrdersDonutChart";
-import Calculator from "../component/Calculator.jsx";
+import OrderInsights from "../component/OrderInsights.jsx";
+import HeroImageManager from "../component/HeroImageManager.jsx";
 import AlertMessage from "../component/AlertMessage";
 import ConfirmationDialog from "../component/ConfirmationDialog";
 import VisitorStats from "../component/VisitorStats.jsx";
+import { wilayas } from "../data/algeriaWilayas";
+import { products } from "../data/products";
+
+const orderDateFormatter = new Intl.DateTimeFormat("fr-DZ", {
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
+function formatOrderDate(createdAt) {
+  if (typeof createdAt !== "string") return "—";
+  const timestamp = Date.parse(createdAt);
+  return Number.isFinite(timestamp) ? orderDateFormatter.format(timestamp) : "—";
+}
 
 export default function Dashboard() {
   const [orders, setOrders] = useState([]);
@@ -13,10 +27,23 @@ export default function Dashboard() {
   const [errorMsg, setErrorMsg] = useState("");
   const [alert, setAlert] = useState(null);
   const [dispatchingOrderIds, setDispatchingOrderIds] = useState([]);
+  const [editingOrder, setEditingOrder] = useState(null);
+  const [editForm, setEditForm] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState({
     isOpen: false,
     id: null, // تم التغيير من uuid إلى id
   });
+  const editingWilaya = editForm
+    ? wilayas.find((item) => item.name === editForm.wilaya)
+    : null;
+  const editingProduct = editForm
+    ? products.find((item) => item.name === editForm.product_name)
+    : null;
+  const editingDeliveryPrice = editingWilaya?.[
+    editForm?.delivery_type === "home" ? "domicile" : "bureau"
+  ];
 
   async function fetchOrders() {
     setLoading(true);
@@ -130,7 +157,7 @@ export default function Dashboard() {
         )
       );
       setAlert({
-        message: `تم إرسال الطلب إلى أندرسون. رقم التتبع: ${responseDetails.tracking}`,
+        message: "تم إرسال الطلب إلى أندرسون.",
         type: "success",
       });
     } catch (dispatchError) {
@@ -174,6 +201,95 @@ export default function Dashboard() {
         message: "تعذر حذف الطلب. حاول مجددًا.",
         type: "error",
       });
+    }
+  }
+
+  function openEditOrder(order) {
+    if (
+      order.ecotrack_tracking ||
+      ["processing", "unknown"].includes(order.ecotrack_dispatch_status) ||
+      dispatchingOrderIds.includes(order.id)
+    ) {
+      return;
+    }
+
+    setEditingOrder(order);
+    setEditForm({
+      full_name: order.full_name || "",
+      phone: order.phone || "",
+      wilaya: order.wilaya || "",
+      baladia: order.baladia || "",
+      delivery_type: order.delivery_type || "home",
+      product_name:
+        products.find((product) => product.name === order.product_name)?.name ||
+        products[0].name,
+    });
+    setEditError("");
+  }
+
+  function closeEditOrder() {
+    if (savingEdit) return;
+    setEditingOrder(null);
+    setEditForm(null);
+    setEditError("");
+  }
+
+  async function saveOrderEdits(event) {
+    event.preventDefault();
+    if (!editingOrder || !editForm || savingEdit) return;
+
+    const fullName = editForm.full_name.trim();
+    const phone = editForm.phone.trim();
+    if (fullName.length < 2 || fullName.length > 255) {
+      setEditError("أدخل اسمًا بين حرفين و255 حرفًا.");
+      return;
+    }
+    if (!/^\d{10}$/.test(phone)) {
+      setEditError("أدخل رقم هاتف مكوّنًا من 10 أرقام.");
+      return;
+    }
+    if (
+      !editingWilaya?.baladias.includes(editForm.baladia) ||
+      !editingProduct ||
+      editingDeliveryPrice == null
+    ) {
+      setEditError("تحقق من الولاية والبلدية وطريقة التوصيل والمنتج.");
+      return;
+    }
+
+    const updatedFields = {
+      full_name: fullName,
+      phone,
+      wilaya: editingWilaya.name,
+      baladia: editForm.baladia,
+      delivery_type: editForm.delivery_type,
+      delivery_price: Number(editingDeliveryPrice),
+      product_name: editingProduct.name,
+      total_price: Number(editingProduct.price) + Number(editingDeliveryPrice),
+    };
+
+    setSavingEdit(true);
+    setEditError("");
+    try {
+      const { error } = await supabase
+        .from("order-p1")
+        .update(updatedFields)
+        .eq("id", editingOrder.id);
+      if (error) throw error;
+
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.id === editingOrder.id ? { ...order, ...updatedFields } : order
+        )
+      );
+      setEditingOrder(null);
+      setEditForm(null);
+      setAlert({ message: "تم تحديث الطلب بنجاح.", type: "success" });
+    } catch (saveError) {
+      console.error("Error updating order:", saveError);
+      setEditError("تعذر حفظ التعديلات. حاول مجددًا.");
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -247,6 +363,160 @@ async function updateCancelStatus(id, newCancelStatus) {
         isDangerous={true}
       />
 
+      {editingOrder && editForm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeEditOrder();
+          }}
+        >
+          <form
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 text-right shadow-2xl sm:p-7"
+            dir="rtl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-order-title"
+            onSubmit={saveOrderEdits}
+          >
+            <h2 id="edit-order-title" className="mb-5 text-xl font-extrabold text-slate-900">
+              تعديل الطلب
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                الاسم الكامل
+                <input
+                  required
+                  maxLength={255}
+                  value={editForm.full_name}
+                  onChange={(event) =>
+                    setEditForm((form) => ({ ...form, full_name: event.target.value }))
+                  }
+                  className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                رقم الهاتف
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  value={editForm.phone}
+                  onChange={(event) =>
+                    setEditForm((form) => ({ ...form, phone: event.target.value }))
+                  }
+                  className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  dir="ltr"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                الولاية
+                <select
+                  required
+                  value={editForm.wilaya}
+                  onChange={(event) =>
+                    setEditForm((form) => ({
+                      ...form,
+                      wilaya: event.target.value,
+                      baladia: "",
+                    }))
+                  }
+                  className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                >
+                  <option value="">اختر الولاية</option>
+                  {wilayas.map((wilaya) => (
+                    <option key={wilaya.name} value={wilaya.name}>
+                      {wilaya.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                البلدية
+                <select
+                  required
+                  disabled={!editingWilaya}
+                  value={editForm.baladia}
+                  onChange={(event) =>
+                    setEditForm((form) => ({ ...form, baladia: event.target.value }))
+                  }
+                  className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none disabled:bg-slate-100 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                >
+                  <option value="">اختر البلدية</option>
+                  {editingWilaya?.baladias.map((baladia) => (
+                    <option key={baladia} value={baladia}>
+                      {baladia}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                طريقة التوصيل
+                <select
+                  required
+                  value={editForm.delivery_type}
+                  onChange={(event) =>
+                    setEditForm((form) => ({ ...form, delivery_type: event.target.value }))
+                  }
+                  className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                >
+                  <option value="home">إلى المنزل</option>
+                  <option value="office">إلى مكتب التوصيل</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
+                المنتج
+                <select
+                  required
+                  value={editForm.product_name}
+                  onChange={(event) =>
+                    setEditForm((form) => ({ ...form, product_name: event.target.value }))
+                  }
+                  className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                >
+                  {products.map((product) => (
+                    <option key={product.id} value={product.name}>
+                      {product.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {editingDeliveryPrice != null && editingProduct && (
+              <p className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm font-bold text-emerald-800">
+                الإجمالي الجديد:{" "}
+                {(Number(editingDeliveryPrice) + Number(editingProduct.price)).toLocaleString("fr-DZ")} دج
+              </p>
+            )}
+            {editError && (
+              <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700" role="alert">
+                {editError}
+              </p>
+            )}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={savingEdit}
+                onClick={closeEditOrder}
+                className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                إلغاء
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60"
+              >
+                {savingEdit ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                حفظ التعديلات
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <div className="relative mb-6 flex w-full flex-col items-center justify-center overflow-hidden
        rounded-2xl border border-emerald-900/20 bg-gradient-to-br from-slate-800 via-emerald-900 to-teal-900 px-5 py-8 text-center shadow-xl shadow-slate-900/15 sm:px-8 sm:py-10">
           
@@ -287,21 +557,21 @@ async function updateCancelStatus(id, newCancelStatus) {
           
           </div>
           <div className="overflow-x-auto">
-          <table className="w-full min-w-[1180px] text-right text-xs lg:text-sm">
+          <table className="w-full min-w-[1280px] text-right text-xs lg:text-sm">
             <thead className="bg-slate-800 text-white">
               <tr>
                 <th className="px-2 py-3 font-bold sm:px-3">الاسم الكامل</th>
+                <th className="whitespace-nowrap px-2 py-3 font-bold sm:px-3">تاريخ الطلب</th>
                 <th className="px-2 py-3 font-bold sm:px-3">رقم الهاتف</th>
                 <th className="px-2 py-3 font-bold sm:px-3">الولاية / البلدية</th>
-                <th className="px-2 py-3 font-bold sm:px-3">عنوان التوصيل</th>
                 <th className="px-2 py-3 font-bold sm:px-3">طريقة التوصيل</th>
                 <th className="px-2 py-3 font-bold sm:px-3">المنتوج</th>
                 <th className="px-2 py-3 font-bold sm:px-3">المبلغ الإجمالي</th>
                 <th className="px-2 py-3 text-center font-bold sm:px-3">تأكيد الطلبية</th>
-                <th className="px-2 py-3 font-bold sm:px-3">أندرسون / رقم التتبع</th>
+                <th className="px-2 py-3 font-bold sm:px-3">حالة الإرسال</th>
                 <th className="px-2 py-3 text-center font-bold text-amber-300 sm:px-3">البيع</th>
                 <th className="px-2 py-3 text-center font-bold text-red-300 sm:px-3">إلغاء البيع</th>
-                <th className="px-2 py-3 text-center font-bold sm:px-3">حذف</th>
+                <th className="px-2 py-3 text-center font-bold sm:px-3">الإجراءات</th>
                 <th className="px-2 py-3 font-bold sm:px-3">المعرّف</th>
               </tr>
             </thead>
@@ -324,6 +594,10 @@ async function updateCancelStatus(id, newCancelStatus) {
                       {order.full_name}
                     </td>
 
+                    <td className="whitespace-nowrap px-2 py-3 text-slate-600 sm:px-3">
+                      {formatOrderDate(order.created_at)}
+                    </td>
+
                       {/* secand row */}
                     <td className="px-2 py-3 font-mono text-slate-500 sm:px-3" dir="ltr">
                       {order.phone}
@@ -331,9 +605,6 @@ async function updateCancelStatus(id, newCancelStatus) {
                       {/* third row */}
                     <td className="px-2 py-3 text-slate-600 sm:px-3">
                       {order.wilaya} - {order.baladia}
-                    </td>
-                    <td className="max-w-40 break-words px-2 py-3 text-slate-600 sm:px-3">
-                      {order.street_address || "—"}
                     </td>
                     <td className="px-2 py-3 text-slate-600 sm:px-3">
                       <div>
@@ -381,8 +652,8 @@ async function updateCancelStatus(id, newCancelStatus) {
                     </td>
                     <td className="px-2 py-3 text-slate-600 sm:px-3">
                       {order.ecotrack_tracking ? (
-                        <span className="font-mono font-semibold text-emerald-700" dir="ltr">
-                          {order.ecotrack_tracking}
+                        <span className="font-semibold text-emerald-700">
+                          تم الإرسال
                         </span>
                       ) : order.ecotrack_dispatch_status === "unknown" ? (
                         <span className="font-semibold text-red-600">
@@ -456,13 +727,28 @@ async function updateCancelStatus(id, newCancelStatus) {
                       
                           {/* eighth row  */}
                     <td className="px-2 py-3 text-center sm:px-3">
-                      <button
-                        onClick={() => openDeleteConfirm(order.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-100"
+                      <div className="flex flex-col items-center gap-2">
+                        <button
+                          disabled={
+                            Boolean(order.ecotrack_tracking) ||
+                            ["processing", "unknown"].includes(order.ecotrack_dispatch_status) ||
+                            dispatchingOrderIds.includes(order.id)
+                          }
+                          onClick={() => openEditOrder(order)}
+                          title={order.ecotrack_tracking ? "لا يمكن تعديل طلب تم إرساله" : undefined}
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                        <Trash2 size={14} />
-                        حذف
-                      </button>
+                          <Pencil size={14} />
+                          تعديل
+                        </button>
+                        <button
+                          onClick={() => openDeleteConfirm(order.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-100"
+                        >
+                          <Trash2 size={14} />
+                          حذف
+                        </button>
+                      </div>
                     </td>
                     {/* ninth row */}
                      <td className="max-w-28 break-all px-2 py-3 text-center font-mono text-xs text-slate-500 sm:px-3" >
@@ -484,8 +770,10 @@ async function updateCancelStatus(id, newCancelStatus) {
           <OrdersDonutChart/>
       </div>
       <div className="mt-8 w-full min-w-0">
-        <Calculator/>
-
+        <OrderInsights orders={orders} />
+      </div>
+      <div className="mt-8 w-full min-w-0">
+        <HeroImageManager />
       </div>
       <div className="mt-8 w-full">
         <VisitorStats />

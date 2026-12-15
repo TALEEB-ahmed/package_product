@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { originalUnitPrice, productGallery, unitPrice } from "../data/products";
+import { fetchHeroImageRows, mergeHeroGallery } from "../data/heroGallery";
 
 const ZOOM_FACTOR = 2.5;
 
@@ -8,11 +9,28 @@ export default function Hero() {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const [zoomPosition, setZoomPosition] = useState(null);
-  const activeProduct = productGallery[index];
+  const [gallery, setGallery] = useState(productGallery);
+  const activeProduct = gallery[index];
+
+  useEffect(() => {
+    let active = true;
+
+    fetchHeroImageRows()
+      .then((rows) => {
+        if (active && rows.length > 0) setGallery(mergeHeroGallery(rows));
+      })
+      .catch((error) => {
+        console.error("Error loading hero gallery:", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function moveGallery(step) {
     setIndex((currentIndex) =>
-      (currentIndex + step + productGallery.length) % productGallery.length,
+      (currentIndex + step + gallery.length) % gallery.length,
     );
     setZoomPosition(null);
   }
@@ -118,7 +136,7 @@ export default function Hero() {
           </div>
 
           <div className="mx-auto mt-3 grid max-w-lg grid-cols-4 gap-2 sm:grid-cols-7 sm:gap-3" aria-label="صور المنتجات">
-            {productGallery.map((product, slideIndex) => (
+            {gallery.map((product, slideIndex) => (
               <button
                 key={product.id}
                 type="button"

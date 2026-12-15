@@ -1734,10 +1734,6 @@ async function dispatchOrder(request) {
       ];
     if (!["home", "office"].includes(deliveryType))
       invalidFields.stop_desk = ["Delivery type is invalid."];
-    if (deliveryType === "home" && !streetAddress)
-      invalidFields.adresse = [
-        "Home delivery requires a street address or map link.",
-      ];
     if (
       deliveryType === "home" &&
       streetAddress &&
@@ -1881,8 +1877,9 @@ async function dispatchOrder(request) {
     const parameters = new URLSearchParams({
       nom_client: customerName,
       telephone: phone,
+      // Checkout only collects wilaya and commune, so home delivery falls back to the commune.
       adresse:
-        deliveryType === "home" && !homeAddressIsUrl
+        deliveryType === "home" && streetAddress && !homeAddressIsUrl
           ? streetAddress
           : communeNameOf(commune),
       commune: communeNameOf(commune),

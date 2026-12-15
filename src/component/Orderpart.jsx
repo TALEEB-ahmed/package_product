@@ -11,7 +11,6 @@ export default function Orderpart() {
   const [fullName, setFullName] = useState("");
   const [wilaya, setWilaya] = useState("");
   const [baladia, setBaladia] = useState("");
-  const [streetAddress, setStreetAddress] = useState("");
   const [deliveryType, setDeliveryType] = useState("");
 
   // UI States
@@ -36,9 +35,7 @@ export default function Orderpart() {
     /^\d{10}$/.test(phone) && trimmedName.length >= 2 && trimmedName.length <= 255;
   const locationIsValid = Boolean(wilaya && baladia);
   const deliveryIsValid =
-    Boolean(deliveryType) &&
-    deliveryPrice != null &&
-    (deliveryType !== "home" || Boolean(streetAddress.trim()));
+    Boolean(deliveryType) && deliveryPrice != null;
   const currentStep =
     !contactIsValid ? 1 : !locationIsValid ? 2 : !deliveryIsValid ? 3 : 4;
 const total =
@@ -69,7 +66,6 @@ async function handleSubmit(event) {
       phone: phone.trim(),
       wilaya,
       baladia,
-      street_address: streetAddress.trim() || null,
       delivery_type: deliveryType,
       delivery_price: Number(deliveryPrice),
       product_name: selected.name,
@@ -408,21 +404,6 @@ async function handleSubmit(event) {
                 </button>
               ))}
             </div>
-            {deliveryType === "home" && (
-              <label className="mt-4 flex flex-col gap-2">
-                <span className="text-sm font-semibold text-zinc-700">عنوان التوصيل</span>
-                <input
-                  type="text"
-                  required
-                  autoComplete="street-address"
-                  dir="auto"
-                  placeholder="الشارع والحي"
-                  value={streetAddress}
-                  onChange={(event) => setStreetAddress(event.target.value)}
-                  className="order-input"
-                />
-              </label>
-            )}
             {selectedWilaya && selectedWilaya.domicile == null && selectedWilaya.bureau == null && (
               <p className="mt-2 text-sm font-semibold text-zinc-600">
                 التوصيل غير متاح حاليًا.
