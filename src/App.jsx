@@ -11,7 +11,7 @@ const Dashboard = lazy(() => import("./Pages/Dashboard.jsx"));
 function Home(){
   return (
     <main className="storefront min-h-screen bg-white text-zinc-950">
-      {/* <Header /> */}
+      <Header />
       <Hero />
       <Orderpart />
       <Footer />
