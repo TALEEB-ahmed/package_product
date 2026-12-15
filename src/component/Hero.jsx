@@ -62,6 +62,7 @@ export default function Hero() {
                   <img
                     src={activeProduct.image}
                     alt={activeProduct.name}
+                    loading="eager"
                     fetchPriority="high"
                     decoding="async"
                     onPointerMove={updateZoomPosition}

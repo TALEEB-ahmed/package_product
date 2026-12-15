@@ -293,7 +293,7 @@ async function updateCancelStatus(id, newCancelStatus) {
                 <th className="px-2 py-3 font-bold sm:px-3">الاسم الكامل</th>
                 <th className="px-2 py-3 font-bold sm:px-3">رقم الهاتف</th>
                 <th className="px-2 py-3 font-bold sm:px-3">الولاية / البلدية</th>
-                <th className="px-2 py-3 font-bold sm:px-3">العنوان أو رابط الموقع</th>
+                <th className="px-2 py-3 font-bold sm:px-3">عنوان التوصيل</th>
                 <th className="px-2 py-3 font-bold sm:px-3">طريقة التوصيل</th>
                 <th className="px-2 py-3 font-bold sm:px-3">المنتوج</th>
                 <th className="px-2 py-3 font-bold sm:px-3">المبلغ الإجمالي</th>

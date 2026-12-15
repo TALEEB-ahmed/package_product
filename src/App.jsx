@@ -1,23 +1,12 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
-import Header from './component/Header'
-import Hero from './component/Hero'
-import Orderpart from './component/Orderpart.jsx'
-import Footer from './component/Footer'
-import Login from "./component/Login"
 import ProtectedRoute from './Pages/ProtectedRoute.jsx';
+// Start fetching the storefront with the app entry so the first route does not
+// wait for a second round trip after React mounts.
+const homePage = import("./Pages/Home.jsx");
+const Home = lazy(() => homePage);
+const Login = lazy(() => import("./component/Login.jsx"));
 const Dashboard = lazy(() => import("./Pages/Dashboard.jsx"));
-
-function Home(){
-  return (
-    <main className="storefront min-h-screen bg-white text-zinc-950">
-      <Header />
-      <Hero />
-      <Orderpart />
-      <Footer />
-    </main>
-  )
-}
 
 function ScrollMotion() {
   const location = useLocation();
@@ -145,20 +134,15 @@ function App() {
         <MetaPixelPageView />
         <ScrollMotion />
         <CursorMotion />
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route element={<ProtectedRoute />}>
-            <Route
-              path="/admin"
-              element={
-                <Suspense fallback={<div className="route-loading" role="status">جاري تحميل لوحة التحكم...</div>}>
-                  <Dashboard />
-                </Suspense>
-              }
-            />
-          </Route>
-        </Routes>
+        <Suspense fallback={<div className="route-loading" role="status">جاري تحميل الصفحة...</div>}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Login />} />
+            <Route element={<ProtectedRoute />}>
+              <Route path="/admin" element={<Dashboard />} />
+            </Route>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </>
   );

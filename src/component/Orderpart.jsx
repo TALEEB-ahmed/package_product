@@ -416,7 +416,7 @@ async function handleSubmit(event) {
                   required
                   autoComplete="street-address"
                   dir="auto"
-                  placeholder="الشارع والحي أو رابط الموقع"
+                  placeholder="الشارع والحي"
                   value={streetAddress}
                   onChange={(event) => setStreetAddress(event.target.value)}
                   className="order-input"
