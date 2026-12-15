@@ -188,18 +188,18 @@ export default function Hero() {
         )}
 
         <div className="relative z-10 flex flex-col justify-center text-right lg:w-1/2" dir="rtl">
-          <p className="mb-4 text-sm font-bold uppercase tracking-[.16em] text-zinc-500">العاب اطفال</p>
+          {/* <p className="mb-4 text-sm font-bold uppercase tracking-[.16em] text-zinc-500">العاب اطفال</p> */}
           <h1 className="text-3xl font-black leading-tight text-zinc-950 sm:text-5xl xl:text-6xl">
-            مجموعة ألعاب
+            حقيبة ألعاب
             <span className="mt-1 block text-zinc-500">للتعلم والمرح</span>
           </h1>
           <p className="mt-5 max-w-xl text-base leading-8 text-zinc-600 sm:text-lg">
-            ألعاب تعليمية في مجموعة واحدة.
+            كل ما يحتاجه الطفل كي يمرن عقله
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex flex-col">
-              <span className="text-sm font-semibold text-zinc-500">سعر المجموعة</span>
+              <span className="text-sm font-semibold text-zinc-500">سعر الحقيبة</span>
               <span className="font-black leading-none text-blue-800" dir="rtl">
                 <span className="text-4xl sm:text-5xl xl:text-6xl">{unitPrice.toLocaleString("fr-DZ")}</span>
                 <span className="mr-2 text-xl sm:text-2xl">دج</span>
@@ -209,9 +209,9 @@ export default function Hero() {
               <span className="text-lg font-semibold text-zinc-400 line-through decoration-2 sm:text-xl">
                 {originalUnitPrice.toLocaleString("fr-DZ")} دج
               </span>
-              <span className="w-fit rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800 ring-1 ring-blue-100">
-                وفر {(originalUnitPrice - unitPrice).toLocaleString("fr-DZ")} دج
-              </span>
+              {/* <span className="w-fit rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800 ring-1 ring-blue-100"> */}
+                {/* وفر {(originalUnitPrice - unitPrice).toLocaleString("fr-DZ")} دج */}
+              {/* </span> */}
             </div>
           </div>
 
