@@ -15,16 +15,28 @@ export default function Hero() {
   useEffect(() => {
     let active = true;
 
-    fetchHeroImageRows()
-      .then((rows) => {
-        if (active && rows.length > 0) setGallery(mergeHeroGallery(rows));
-      })
-      .catch((error) => {
-        console.error("Error loading hero gallery:", error);
-      });
+    const loadGallery = () => {
+      fetchHeroImageRows()
+        .then((rows) => {
+          if (active && rows.length > 0) setGallery(mergeHeroGallery(rows));
+        })
+        .catch((error) => {
+          console.error("Error loading hero gallery:", error);
+        });
+    };
+
+    let idleHandle;
+    let timeoutHandle;
+    if ("requestIdleCallback" in window) {
+      idleHandle = window.requestIdleCallback(loadGallery, { timeout: 2500 });
+    } else {
+      timeoutHandle = window.setTimeout(loadGallery, 1200);
+    }
 
     return () => {
       active = false;
+      if (idleHandle != null) window.cancelIdleCallback(idleHandle);
+      if (timeoutHandle != null) window.clearTimeout(timeoutHandle);
     };
   }, []);
 
@@ -77,16 +89,21 @@ export default function Hero() {
                   aria-label={`تكبير صورة ${activeProduct.name}`}
                   className="flex h-full w-full cursor-zoom-in items-center justify-center"
                 >
-                  <img
-                    src={activeProduct.image}
-                    alt={activeProduct.name}
-                    loading="eager"
-                    fetchPriority="high"
-                    decoding="async"
-                    onPointerMove={updateZoomPosition}
-                    onPointerLeave={() => setZoomPosition(null)}
-                    className="h-full w-full object-contain"
-                  />
+                  <picture>
+                    {activeProduct.avif && (
+                      <source srcSet={activeProduct.avif} type="image/avif" />
+                    )}
+                    <img
+                      src={activeProduct.image}
+                      alt={activeProduct.name}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
+                      onPointerMove={updateZoomPosition}
+                      onPointerLeave={() => setZoomPosition(null)}
+                      className="h-full w-full object-contain"
+                    />
+                  </picture>
                 </button>
                 <button
                   type="button"

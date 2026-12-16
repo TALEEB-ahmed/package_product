@@ -1,10 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import Home from "./Pages/Home.jsx";
 import ProtectedRoute from './Pages/ProtectedRoute.jsx';
-// Start fetching the storefront with the app entry so the first route does not
-// wait for a second round trip after React mounts.
-const homePage = import("./Pages/Home.jsx");
-const Home = lazy(() => homePage);
 const Login = lazy(() => import("./component/Login.jsx"));
 const Dashboard = lazy(() => import("./Pages/Dashboard.jsx"));
 
@@ -17,35 +14,46 @@ function ScrollMotion() {
     let cancelled = false;
     let animationContext;
 
-    Promise.all([
-      import("gsap"),
-      import("gsap/ScrollTrigger"),
-    ]).then(([gsapModule, scrollTriggerModule]) => {
-        if (cancelled) return;
+    const loadMotion = () => {
+      Promise.all([
+        import("gsap"),
+        import("gsap/ScrollTrigger"),
+      ]).then(([gsapModule, scrollTriggerModule]) => {
+          if (cancelled) return;
 
-        const gsap = gsapModule.gsap;
-        gsap.registerPlugin(scrollTriggerModule.ScrollTrigger);
-        animationContext = gsap.matchMedia();
-        animationContext.add("(prefers-reduced-motion: no-preference)", () => {
-          gsap.utils.toArray(".storefront .reveal").forEach((element) => {
-            gsap.fromTo(
-              element,
-              { autoAlpha: 0, y: 22 },
-              {
-                autoAlpha: 1,
-                y: 0,
-                duration: 0.7,
-                ease: "power2.out",
-                scrollTrigger: { trigger: element, start: "top 88%", once: true },
-              },
-            );
+          const gsap = gsapModule.gsap;
+          gsap.registerPlugin(scrollTriggerModule.ScrollTrigger);
+          animationContext = gsap.matchMedia();
+          animationContext.add("(prefers-reduced-motion: no-preference)", () => {
+            gsap.utils.toArray(".storefront .reveal").forEach((element) => {
+              gsap.fromTo(
+                element,
+                { autoAlpha: 0, y: 22 },
+                {
+                  autoAlpha: 1,
+                  y: 0,
+                  duration: 0.7,
+                  ease: "power2.out",
+                  scrollTrigger: { trigger: element, start: "top 88%", once: true },
+                },
+              );
+            });
           });
-
         });
-      });
+    };
+
+    let idleHandle;
+    let timeoutHandle;
+    if ("requestIdleCallback" in window) {
+      idleHandle = window.requestIdleCallback(loadMotion, { timeout: 2500 });
+    } else {
+      timeoutHandle = window.setTimeout(loadMotion, 1200);
+    }
 
     return () => {
       cancelled = true;
+      if (idleHandle != null) window.cancelIdleCallback(idleHandle);
+      if (timeoutHandle != null) window.clearTimeout(timeoutHandle);
       animationContext?.revert();
     };
   }, [location.pathname]);

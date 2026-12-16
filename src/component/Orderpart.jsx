@@ -1,7 +1,6 @@
-import { useMemo, useState , useEffect, useRef} from "react";
+import { useState , useEffect, useRef} from "react";
 import { Phone, MapPin, User, Wallet, CheckCircle2, Truck, Loader2, House, Building2, ChevronDown, Minus, Plus } from "lucide-react";
 import { supabase } from "../supabaseClient"; // 👈 1. Import Supabase client
-import { wilayas } from "../data/algeriaWilayas";
 import { originalUnitPrice, products, unitPrice } from "../data/products";
 
 export default function Orderpart() {
@@ -9,6 +8,8 @@ export default function Orderpart() {
   const [quantity, setQuantity] = useState(1);
   const [phone, setPhone] = useState("");
   const [fullName, setFullName] = useState("");
+  const [wilayas, setWilayas] = useState([]);
+  const [wilayaLoadError, setWilayaLoadError] = useState(false);
   const [wilaya, setWilaya] = useState("");
   const [baladia, setBaladia] = useState("");
   const [deliveryType, setDeliveryType] = useState("");
@@ -21,10 +22,36 @@ export default function Orderpart() {
   const [isMobile, setIsMobile] = useState(() =>
     window.matchMedia("(max-width: 639px)").matches,
   );
-  const selectedWilaya = useMemo(
-    () => wilayas.find((item) => item.name === wilaya),
-    [wilaya]
-  );
+
+  useEffect(() => {
+    let active = true;
+    const loadWilayas = () => {
+      import("../data/algeriaWilayas")
+        .then((module) => {
+          if (active) setWilayas(module.wilayas);
+        })
+        .catch((error) => {
+          console.error("Failed to load delivery locations:", error);
+          if (active) setWilayaLoadError(true);
+        });
+    };
+
+    let idleHandle;
+    let timeoutHandle;
+    if ("requestIdleCallback" in window) {
+      idleHandle = window.requestIdleCallback(loadWilayas, { timeout: 2500 });
+    } else {
+      timeoutHandle = window.setTimeout(loadWilayas, 1200);
+    }
+
+    return () => {
+      active = false;
+      if (idleHandle != null) window.cancelIdleCallback(idleHandle);
+      if (timeoutHandle != null) window.clearTimeout(timeoutHandle);
+    };
+  }, []);
+
+  const selectedWilaya = wilayas.find((item) => item.name === wilaya);
   const baladias = selectedWilaya?.baladias ?? [];
   const selected = products.find((product) => product.quantity === quantity);
   const deliveryPrice = deliveryType
@@ -322,6 +349,7 @@ async function handleSubmit(event) {
               />
               <select
                 required
+                disabled={wilayas.length === 0}
                 value={wilaya}
                 onChange={(e) => {
                   setWilaya(e.target.value);
@@ -330,7 +358,13 @@ async function handleSubmit(event) {
                 }}
                 className="order-input appearance-none pr-11 pl-10"
               >
-                <option value="">اختر الولاية</option>
+                <option value="">
+                  {wilayaLoadError
+                    ? "تعذر تحميل الولايات"
+                    : wilayas.length === 0
+                      ? "جاري تحميل الولايات..."
+                      : "اختر الولاية"}
+                </option>
                 {wilayas.map((w) => (
                   <option key={w.name} value={w.name}>
                     {w.name}
