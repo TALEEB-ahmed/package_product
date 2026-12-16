@@ -131,7 +131,7 @@ export default function HeroImageManager() {
     try {
       const [imageBlob, thumbnailBlob] = await Promise.all([
         optimizeImage(file, 1400, 0.82),
-        optimizeImage(file, 360, 0.75),
+        optimizeImage(file, 192, 0.72),
       ]);
 
       for (const [path, blob] of [

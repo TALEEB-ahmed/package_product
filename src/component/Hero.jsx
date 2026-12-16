@@ -182,6 +182,7 @@ export default function Hero() {
             <img
               src={activeProduct.image}
               alt={activeProduct.name}
+              decoding="async"
               className="max-h-[85vh] max-w-full object-contain"
             />
           </div>
